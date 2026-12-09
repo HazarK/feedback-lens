@@ -1,128 +1,43 @@
 # FeedbackLens
 
-Turn unstructured customer feedback into a structured product signal — with a human still in the loop.
+**A quick experiment: the AI drafts the triage of a customer comment, the PM confirms.**
+Built in one evening (29 Sep 2026) to try structured LLM output with a human in the loop. Not a product; it runs locally.
 
-FeedbackLens is a small Next.js app for product managers. Paste a customer comment, get a first-pass classification (theme, type, severity, sentiment, summary), then **review and correct** the parts that actually change what the team does next.
+## What it does
 
-AI drafts. The PM confirms.
+Paste one customer comment and get:
 
----
+- **Theme:** billing, reporting, search, onboarding, account, performance or other
+- **Type:** bug, feature request, praise, question or other
+- **Severity:** critical, high, medium or low
+- **Sentiment** and a **one-line summary**
+- A **Needs review** flag when the comment is too vague to classify safely
 
-## The problem
+The PM can correct **type** and **severity**, the two fields that decide what the team does next. The AI's original suggestion stays visible next to the correction.
 
-Customer feedback arrives as tickets, emails, NPS comments, and chat logs. It is useful, but it is not a backlog.
+## What I wanted to try
 
-Without a shared structure, teams do three expensive things:
+- **Fixed answers, not free text:** the model must answer in a strict JSON schema with fixed lists, so every comment lands in the same buckets.
+- **Severity defined the way a PM would brief a teammate:**
+  - *Critical:* a core workflow is blocked, or payment, security, privacy or data loss is involved
+  - *High:* an important workflow is broken and the customer is clearly affected
+  - *Medium:* real friction, but they can still use the product
+  - *Low:* cosmetic issues, praise, questions or non-urgent requests
+- **Human in the loop:** the model drafts, the PM decides, and the model can say when it isn't sure.
+- **No invented details:** the summary must stay within the customer's own words.
 
-1. **Re-read the same comment** in standup, Slack, and a spreadsheet.
-2. **Argue about severity** because “this is broken” can mean a blocked checkout or a cosmetic nit.
-3. **Lose the signal** when the original wording never becomes a theme, type, or priority anyone else can query.
+## Not built
 
-The job is not “summarize feedback.” The job is **triage**: decide what this is, how urgent it is, and whether a human still needs to look.
-
----
-
-## Who it is for
-
-- PMs triaging support or research notes before they hit the backlog
-- Anyone who wants a **repeatable taxonomy** instead of one-off gut calls
-- Teams that want AI assistance **without treating the model as the source of truth**
-
-It is not a support desk, analytics warehouse, or auto-ticket router. One comment in, one structured record out.
-
----
-
-## What you get from each comment
-
-| Field | Why it exists | Who can change it |
-| --- | --- | --- |
-| **Theme** | Groups the issue into a product area (billing, reporting, search, onboarding, account, performance, other) so patterns show up across comments | AI only (read-only in the UI) |
-| **Type** | Separates *broken*, *wanted*, *positive*, *question*, and *none of the above* — these go to different owners | PM can override |
-| **Severity** | Answers “do we drop everything?” with explicit definitions, not vibes | PM can override |
-| **Sentiment** | Tone of the customer, independent of type (a bug can be calmly reported) | AI only (read-only in the UI) |
-| **Summary** | One sentence of the actual issue. The model is instructed not to invent facts | AI only |
-| **Needs review** | Flags ambiguous or under-specified feedback so it does not silently enter the pipeline | AI flags; PM still reviews |
-
-Type and severity are editable because those two fields change **what you ship and when**. Theme, sentiment, and summary stay as the model’s proposal so the review surface stays small.
-
-When you change type or severity, the original AI suggestion stays visible. That is deliberate: corrections are the product, not a failure of the model.
-
----
-
-## Product principles
-
-**1. Classification before storytelling.**  
-A theme, type, and severity beat a long paraphrase. Teams act on buckets, not essays.
-
-**2. Shared definitions, not model vibes.**  
-Severity is defined in the prompt the same way a PM would brief a new teammate:
-
-- **Critical** — core workflow blocked, or payment / security / privacy / data-loss
-- **High** — important workflow broken and the customer is meaningfully affected
-- **Medium** — real friction, but they can still use the product
-- **Low** — cosmetic, praise, questions, or non-urgent requests
-
-**3. Humans own the decision.**  
-The UI is a review desk, not a scoreboard. Confirm is required. The model can mark `needs_review` when the comment is ambiguous; the PM can always disagree.
-
-**4. Do not invent the customer.**  
-The summary must stay inside the words they wrote. Hallucinated “root causes” are worse than a short, incomplete note.
-
-**5. Scope the v1 honestly.**  
-This version classifies **one comment at a time**. Confirm does **not** write to a database yet — it marks the review complete in the session and logs the AI vs human values in the browser console. That is enough to prove the workflow; it is not enough to run a research program.
-
----
-
-## User flow
-
-1. Paste customer feedback.
-2. Click **Analyze feedback**.
-3. Review theme, type, severity, sentiment, and summary.
-4. Correct **type** and **severity** if the model missed the product meaning.
-5. Confirm classification.
-
-If the model is unsure, you will see a **Needs review** badge. Treat that as a queue signal, not a quality score.
-
----
-
-## What’s in scope vs not yet
-
-**In this repo**
-
-- Single-comment analysis
-- Structured JSON from the model (forced schema, not free prose)
-- Human override of type and severity
-- Explicit “needs review” flag
-- Groq-hosted model via an OpenAI-compatible API
-
-**Intentionally not built yet**
-
-- Persistence, history, or multi-user review
-- Batch upload / CSV
-- Connecting Intercom, Zendesk, or Slack
-- Using confirmed corrections to retrain or evaluate the model
-- Auto-creating tickets or Linear issues
-
-Those are the next product bets, not missing polish. Persistence of AI vs human labels is the highest-leverage follow-on: it turns this from a demo into a **labeled dataset** you can measure accuracy against.
-
----
+Saving results (Confirm only logs the AI and PM values to the browser console), batch upload, and connections to tools like Zendesk or Slack. The natural next step: save each correction, then measure how often the AI and the PM agree.
 
 ## Stack
 
-- [Next.js](https://nextjs.org) App Router + React
-- API route at `app/api/analyze/route.ts`
-- [Groq](https://groq.com) (`GROQ_API_KEY`) with structured JSON schema output
-- Tailwind CSS
+Next.js · Groq (`openai/gpt-oss-20b`) with JSON schema output · Tailwind CSS
 
-The classification contract lives in two places on purpose: the **system prompt** (definitions a PM would write) and the **JSON schema** (enums the API will not accept outside of). If you change the taxonomy, change both.
+## Run it locally
 
----
+You need Node.js and a [Groq](https://console.groq.com) API key.
 
-## Setup
-
-**Requirements:** Node.js, npm, a [Groq](https://console.groq.com) API key.
-
-```bash
-git clone <your-repo-url>
-cd feedback-lens
-npm install
+1. `npm install`
+2. Create `.env.local` with `GROQ_API_KEY=your-key`
+3. `npm run dev`, then open http://localhost:3000
